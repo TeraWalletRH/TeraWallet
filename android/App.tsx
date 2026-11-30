@@ -7161,7 +7161,16 @@ function Wallet() {
                       try {
                         showProposal(d);
                       } catch (e) {
-                        setError((e as Error).message);
+                        // setNotice directly, not setError: a draft that fails
+                        // review throws the same message every time, and a
+                        // plain string set to the same value twice in a row
+                        // doesn't change React state, so tapping Review again
+                        // on the same bad draft would otherwise show nothing.
+                        setNotice({
+                          title: t("Couldn’t complete that", "无法完成操作"),
+                          body: (e as Error).message,
+                          tone: "error",
+                        });
                       }
                     }}
                   >
