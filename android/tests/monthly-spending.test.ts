@@ -32,4 +32,24 @@ describe("calculateMonthlySpending function", () => {
     const result = calculateMonthlySpending(history);
     expect(result).toEqual([]);
   });
+
+  test("groups by month when createdAt is a numeric epoch-ms timestamp, the shape every real transaction is stored in", () => {
+    const history = [
+      { createdAt: Date.UTC(2026, 9, 2, 12, 0, 0), action: "TRANSFER" }, // 2026-10-02
+      { createdAt: Date.UTC(2026, 9, 5, 14, 30, 0), action: "SWAP" }, // 2026-10-05
+      { createdAt: Date.UTC(2026, 8, 15, 9, 0, 0), action: "BRIDGE" }, // 2026-09-15
+    ];
+
+    const result = calculateMonthlySpending(history);
+
+    expect(result.length).toBe(2);
+    expect(result[0].month).toBe("2026-10");
+    expect(result[0].totalTxCount).toBe(2);
+    expect(result[0].transferCount).toBe(1);
+    expect(result[0].swapCount).toBe(1);
+
+    expect(result[1].month).toBe("2026-09");
+    expect(result[1].totalTxCount).toBe(1);
+    expect(result[1].bridgeCount).toBe(1);
+  });
 });

@@ -16,8 +16,12 @@ export function calculateMonthlySpending(history: any[]): MonthlySpendItem[] {
     const rawDate = item.createdAt || item.created_at || item.timestamp;
     if (!rawDate) continue;
 
-    const dateStr = String(rawDate);
-    const month = dateStr.slice(0, 7); // "YYYY-MM"
+    // createdAt is stored as a numeric epoch-ms timestamp everywhere in this
+    // app (storage.ts, network.ts), not an ISO string -- slicing it directly
+    // ("1765228..." -> "1765228") never matched the YYYY-MM shape below, so
+    // every row was silently dropped and this summary was always empty.
+    const ms = Number(rawDate);
+    const month = Number.isFinite(ms) ? new Date(ms).toISOString().slice(0, 7) : String(rawDate).slice(0, 7);
     if (!/^\d{4}-\d{2}$/.test(month)) continue;
 
     let entry = map.get(month);
