@@ -1983,7 +1983,11 @@ function Wallet() {
           tone: "success",
         });
       });
-      void run(() => store({ ...dataRef.current, priceAlerts: updatedAlerts }));
+      // A triggered alert has already done its one job -- it never
+      // re-evaluates after this (see evaluatePriceAlerts) -- so it's
+      // dropped here rather than left sitting in "Active Price Alerts"
+      // forever, identical to a live one, with no further notices coming.
+      void run(() => store({ ...dataRef.current, priceAlerts: updatedAlerts.filter((a) => !a.triggered) }));
     }
   }, [prices, nftAlertPrices, data.priceAlerts]);
   // Limit orders are checked against every price the wallet reads. An order that
