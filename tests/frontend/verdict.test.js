@@ -20,6 +20,7 @@ import {
   calculateNetBalanceDelta,
 } from "../../public/tera/core/verdict.js";
 import { GATES } from "../../public/tera/wallet/core.js";
+import { TERA } from "../../public/tera/core/wallet-swap.js";
 
 const gate = (name, passed, details) => ({ gate: name, passed, details });
 const allPassing = GATES.map((name) => gate(name, true));
@@ -288,5 +289,30 @@ test("simulated net balance delta: SELL swap (paying token, receiving USDG)", ()
   assert.equal(delta.hasDeltas, true);
   assert.equal(delta.pays[0].formatted, "-0.1 ETH");
   assert.equal(delta.receives[0].formatted, "+250.00 USDG");
+});
+
+test("simulated net balance delta: BUY TERA (paying ETH, not USDG)", () => {
+  const tx = { to: "0x" + "4".repeat(40), data: "0x12345678" };
+  // TERA trades against ETH, not USDG -- intent.amount here is ETH wei.
+  const intent = { actionType: "BUY", assetAddress: TERA, amount: "100000000000000000" };
+  const quote = { amountOut: "500000" };
+  const asset = { symbol: "TERA", decimals: 18 };
+
+  const delta = calculateNetBalanceDelta({ tx, intent, asset, quote, gasEstimate: "0.0001" });
+  assert.equal(delta.hasDeltas, true);
+  assert.equal(delta.pays[0].formatted, "-0.1 ETH");
+  assert.equal(delta.receives[0].formatted, "+500000 TERA");
+});
+
+test("simulated net balance delta: SELL TERA (receiving ETH, not USDG)", () => {
+  const tx = { to: "0x" + "4".repeat(40), data: "0x12345678" };
+  const intent = { actionType: "SELL", assetAddress: TERA, amount: "500000000000000000000000" };
+  const quote = { amountOutWei: "100000000000000000" };
+  const asset = { symbol: "TERA", decimals: 18 };
+
+  const delta = calculateNetBalanceDelta({ tx, intent, asset, quote, gasEstimate: "0.0001" });
+  assert.equal(delta.hasDeltas, true);
+  assert.equal(delta.pays[0].formatted, "-500000 TERA");
+  assert.equal(delta.receives[0].formatted, "+0.1 ETH");
 });
 

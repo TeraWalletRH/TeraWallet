@@ -28,6 +28,8 @@
 // about something known; this is the absence of knowledge, and the two lead to
 // different decisions.
 
+import { TERA } from "./wallet-swap.js";
+
 export const PASS = "pass";
 export const FAIL = "fail";
 export const UNVERIFIABLE = "unverifiable";
@@ -249,6 +251,15 @@ export function calculateNetBalanceDelta({
   const data = String(rawTx.data || "").toLowerCase();
   const symbol = asset?.symbol || (actionType === "BUY" ? "USDG" : "ASSET");
   const decimals = Number.isInteger(asset?.decimals) ? asset.decimals : 18;
+  // Every swap's counter-asset is USDG, except TERA, which trades against
+  // ETH instead (see core/wallet-swap.js's header). Hardcoding USDG here
+  // regardless mislabeled a TERA swap's ETH leg as USDG, at USDG's 6
+  // decimals instead of ETH's 18 -- wrong ticker and a magnitude off by
+  // 10^12 on the "You Pay"/"You Receive" line.
+  const isTeraTrade = String(rawIntent.assetAddress ?? "").toLowerCase() === TERA;
+  const counter = isTeraTrade
+    ? { asset: "ETH", symbol: "ETH", decimals: 18 }
+    : { asset: "USDG", symbol: "USDG", decimals: 6 };
 
   let txValue = 0n;
   try {
@@ -283,12 +294,12 @@ export function calculateNetBalanceDelta({
   }
 
   if (actionType === "BUY") {
-    const inputAmount = rawIntent.amount ? formatAmt(rawIntent.amount, 6) : "—";
+    const inputAmount = rawIntent.amount ? formatAmt(rawIntent.amount, counter.decimals) : "—";
     pays.push({
-      asset: "USDG",
+      asset: counter.asset,
       amount: inputAmount,
-      symbol: "USDG",
-      formatted: `-${inputAmount} USDG`,
+      symbol: counter.symbol,
+      formatted: `-${inputAmount} ${counter.symbol}`,
       isGas: false,
     });
     const outputAmount =
@@ -311,13 +322,13 @@ export function calculateNetBalanceDelta({
       isGas: false,
     });
     const outputAmount =
-      quote?.amountOut || (quote?.amountOutWei ? formatAmt(quote.amountOutWei, 6) : null);
+      quote?.amountOut || (quote?.amountOutWei ? formatAmt(quote.amountOutWei, counter.decimals) : null);
     if (outputAmount) {
       receives.push({
-        asset: "USDG",
+        asset: counter.asset,
         amount: String(outputAmount),
-        symbol: "USDG",
-        formatted: `+${outputAmount} USDG`,
+        symbol: counter.symbol,
+        formatted: `+${outputAmount} ${counter.symbol}`,
       });
     }
   } else if (isErc20Transfer) {

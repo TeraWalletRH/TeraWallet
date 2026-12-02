@@ -1,8 +1,8 @@
 {
   "manifest": "Tera wallet build manifest",
   "version": 1,
-  "release": "r-4bb8d83a2729",
-  "builtAt": "2026-12-02T00:36:50.335Z",
+  "release": "r-70b7b54d1caa",
+  "builtAt": "2026-12-02T00:48:28.707Z",
   "algorithm": "sha256",
   "base": "/tera/",
   "note": "Hashes of the modules this site serves, under /tera/. Paths beginning core/ are the shared feature logic the Android app imports too; wallet/ is what only a browser runs. Verify them yourself against the public source; the page's own check cannot be trusted if the page itself was replaced.",
@@ -339,8 +339,8 @@
     },
     {
       "path": "core/verdict.js",
-      "hash": "sha256-aIItDaninAsQ5FCu0BJ9sl39pQB2atpKHN0LFE8+FsE=",
-      "bytes": 13543
+      "hash": "sha256-YsUOKeHOSTtzwbNBCzioyz1tdQ3YGI4e270UAF8Vaa8=",
+      "bytes": 14230
     },
     {
       "path": "core/wallet-send.js",
@@ -503,5 +503,5 @@
       "bytes": 6930
     }
   ],
-  "filesHash": "sha256-S7jYOicpPSLgQBEBf7mS1wq5Ae5dQ73/4VhK8v3Q7sw="
+  "filesHash": "sha256-cLe1TRyqUoSP3xft7NYlMypAmg4AxUZvkaPN50YEPjs="
 }
