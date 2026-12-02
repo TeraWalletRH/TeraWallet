@@ -17,6 +17,7 @@ import { currentAccount, notePending, pendingSend, sessionVersion } from "./stor
 import { txCheck } from "./validation";
 import { walletFromPrivateKey } from "./crypto";
 import { checkClaimTx } from "../../public/tera/core/claim-links.js";
+import { calculateGasTierFee } from "./gasspeed";
 import {
   balanceChanges as changesCore,
   networkSpeed as speedCore,
@@ -119,6 +120,7 @@ export async function execute(
   verify: () => void,
   record: (row: any) => Promise<void>,
   claimKey?: Hex,
+  gasSpeed: "eco" | "standard" | "fast" = "standard",
 ) {
   if (sending) throw new Error("A transaction is already in progress.");
   const version = sessionVersion();
@@ -187,7 +189,7 @@ export async function execute(
       // to collect one at a time. They are still read fresh on every step:
       // fees move while a step waits to confirm, and a fee carried over from
       // the step before is how a transaction gets stuck.
-      const [nonce, gas, fees] = await Promise.all([
+      const [nonce, gas, fees, block] = await Promise.all([
         txClient.getTransactionCount({ address: sender, blockTag: "pending" }),
         txClient
           .estimateGas({
@@ -200,9 +202,21 @@ export async function execute(
             throw readable(error);
           }),
         txClient.estimateFeesPerGas(),
+        txClient.getBlock().catch(() => null),
       ]);
       if (gift && nonce !== await txClient.getTransactionCount({ address: sender, blockTag: "latest" }))
         throw new Error("This link has a pending transaction. Check Activity before trying again.");
+      // The Review sheet's Eco/Standard/Fast picker used to only change what
+      // the preview showed -- the signed transaction always used the plain
+      // network estimate regardless of which tier was selected. Scaling the
+      // real base and priority fee by the chosen tier here is what makes the
+      // picker actually do what it says.
+      const baseFeeWei = block?.baseFeePerGas ?? fees.maxFeePerGas - fees.maxPriorityFeePerGas;
+      const tierFee = calculateGasTierFee(gasSpeed, {
+        baseFeeWei,
+        priorityFeeWei: fees.maxPriorityFeePerGas,
+        gasLimit: gas,
+      });
       const request = await wallet.prepareTransactionRequest({
         account: sender,
         to: tx.to,
@@ -211,8 +225,8 @@ export async function execute(
         type: "eip1559",
         nonce,
         gas,
-        maxFeePerGas: fees.maxFeePerGas,
-        maxPriorityFeePerGas: fees.maxPriorityFeePerGas,
+        maxFeePerGas: tierFee.maxFeePerGas,
+        maxPriorityFeePerGas: tierFee.maxPriorityFeePerGas,
       });
       if (request.gas * request.maxFeePerGas > 1000000000000000n)
         throw new Error(

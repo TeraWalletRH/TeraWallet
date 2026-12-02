@@ -5297,6 +5297,10 @@ function Wallet() {
   async function presentReview(next: Review) {
     setReviewDetailsOpen(false);
     setImpactAccepted(false);
+    // A tier picked for one transaction must not silently carry into the
+    // next one it was never chosen for -- each review starts back at
+    // Standard until the owner picks otherwise for that transaction.
+    setSelectedGasSpeed("standard");
     holdProgress.setValue(0);
     const reviewVersion = vault.sessionVersion();
     const simulationOwner = next.claimKey ? walletFromPrivateKey(next.claimKey).address : owner as Address;
@@ -5517,6 +5521,7 @@ function Wallet() {
           });
         },
         reviewClaimKey,
+        selectedGasSpeed,
       );
       // Business notes live in the Reports book, a separate file, so they are written here.
       if (r.note && sharedNotes && submittedHash) await saveTxNote(submittedHash, r.note).catch(() => {});
