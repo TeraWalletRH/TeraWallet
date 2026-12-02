@@ -46,6 +46,24 @@ test("generateActivityCsv formats records and history into standard CSV", () => 
   assert.equal(lines[2], '"2026-10-02T13:00:00Z","0x789","SWAP","0xabc","confirmed","4663"');
 });
 
+test("generateActivityCsv converts a numeric epoch-ms createdAt, the shape every real record is stored in", () => {
+  const records = [
+    {
+      createdAt: Date.UTC(2026, 9, 2, 12, 0, 0), // 2026-10-02T12:00:00.000Z
+      txHash: "0x123",
+      action: "TRANSFER",
+      payee: "0x456",
+      status: "confirmed",
+      chainId: 4663,
+    },
+  ];
+
+  const csv = generateActivityCsv(records, []);
+  const lines = csv.split("\n");
+
+  assert.equal(lines[1], '"2026-10-02T12:00:00.000Z","0x123","TRANSFER","0x456","confirmed","4663"');
+});
+
 test("generateActivityCsv handles empty inputs gracefully", () => {
   const csv = generateActivityCsv([], []);
   assert.equal(csv, '"Date","TxHash","Action","Payee","Status","ChainID"');

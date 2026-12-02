@@ -13,11 +13,20 @@ export const escapeCsv = (str) => {
   return `"${val.replace(/"/g, '""')}"`;
 };
 
+// A record's date is stored as a numeric epoch-ms timestamp everywhere in
+// this app, not an ISO string, so it needs converting before it's fit to
+// print -- an `||` chain that just takes whichever of these is truthy prints
+// a bare millisecond integer instead of a date for every real record.
+function formatRecordDate(value) {
+  if (!value) return "";
+  if (typeof value === "string") return value;
+  const ms = Number(value);
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : "";
+}
+
 export function parseRecordTransaction(row) {
-  const date =
-    row.createdAt ||
-    row.created_at ||
-    (row.timestamp ? new Date(row.timestamp).toISOString() : new Date().toISOString());
+  const rawDate = row.createdAt ?? row.created_at ?? row.timestamp;
+  const date = formatRecordDate(rawDate) || new Date().toISOString();
   const hash = row.txHash || row.tx_hash || row.hash || "";
   const action = (row.action || row.actionType || row.intent_type || "TRANSFER").toUpperCase();
   const payee = row.payee || row.recipient || row.to || "";
@@ -188,7 +197,7 @@ export function generateActivityCsv(records = [], history = [], options = {}) {
   const headers = ["Date", "TxHash", "Action", "Payee", "Status", "ChainID"];
   const rows = combined.map((r) =>
     [
-      r.createdAt || r.created_at || "",
+      formatRecordDate(r.createdAt ?? r.created_at),
       r.txHash || r.tx_hash || r.hash || "",
       r.action || r.actionType || r.intent_type || "TRANSFER",
       r.payee || r.recipient || r.to || "",
