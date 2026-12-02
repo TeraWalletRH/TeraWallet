@@ -37,7 +37,7 @@ contract SessionManagerTest is Test {
 
         uint48 validAfter = uint48(block.timestamp);
         uint48 validUntil = uint48(block.timestamp + 24 hours);
-        uint256 dailyLimitUsd = 50000; // $500 in cents
+        uint256 dailyLimitUsd = 0; // Unlimited -- see test_SessionWithDailyLimitFailsClosed for a capped session.
 
         // Owner registers session key
         vm.prank(owner);
@@ -53,7 +53,35 @@ contract SessionManagerTest is Test {
         // Session key executes claimYield
         bytes memory data = abi.encodeWithSelector(venue.claimYield.selector, address(token));
         vm.prank(sessionKey);
-        account.executeBySession(address(venue), 0, data, 1000); // $10 value
+        account.executeBySession(address(venue), 0, data, 1000); // $10 value (purely informational; session is uncapped)
+    }
+
+    /// `valueUsd` is self-reported by the session key with nothing tying it to
+    /// the real value a call moves, so a capped session can't yet be enforced
+    /// safely on-chain -- it fails closed rather than silently accepting an
+    /// untrustworthy figure. See SessionManager.validateAndRecordExecution.
+    function test_SessionWithDailyLimitFailsClosed() public {
+        address[] memory targets = new address[](1);
+        targets[0] = address(venue);
+
+        bytes4[] memory selectors = new bytes4[](1);
+        selectors[0] = venue.claimYield.selector;
+
+        vm.prank(owner);
+        account.registerSession(
+            sessionKey,
+            uint48(block.timestamp),
+            uint48(block.timestamp + 24 hours),
+            50000, // $500 in cents -- any nonzero cap currently can't be verified.
+            targets,
+            selectors
+        );
+
+        bytes memory data = abi.encodeWithSelector(venue.claimYield.selector, address(token));
+
+        vm.prank(sessionKey);
+        vm.expectRevert(SessionManager.DailySpendLimitUnverifiable.selector);
+        account.executeBySession(address(venue), 0, data, 1); // Even a trivial reported value is refused.
     }
 
     function test_SessionTargetNotAllowedReverts() public {
@@ -107,6 +135,12 @@ contract SessionManagerTest is Test {
         account.executeBySession(address(venue), 0, data, 100);
     }
 
+    /// A capped session fails closed on every attempt, not just ones that
+    /// happen to report a value over the cap -- the cap can't be verified at
+    /// all yet, so there's no "within limit" case to let through. See
+    /// test_SessionWithDailyLimitFailsClosed for the single-attempt version
+    /// of this; this one additionally checks a second attempt behaves the
+    /// same way (no stateful bypass after the first revert).
     function test_SessionDailyLimitExceededReverts() public {
         address[] memory targets = new address[](1);
         targets[0] = address(venue);
@@ -128,14 +162,16 @@ contract SessionManagerTest is Test {
 
         bytes memory data = abi.encodeWithSelector(venue.claimYield.selector, address(token));
 
-        // First call within limit succeeds
+        // A capped session can't execute at all right now, regardless of the
+        // reported value -- not even a call reporting well under the cap.
         vm.prank(sessionKey);
-        account.executeBySession(address(venue), 0, data, 800); // $8.00
+        vm.expectRevert(SessionManager.DailySpendLimitUnverifiable.selector);
+        account.executeBySession(address(venue), 0, data, 800); // $8.00, under the $10.00 cap
 
-        // Second call exceeding remaining $2.00 reverts
+        // A second attempt behaves identically.
         vm.prank(sessionKey);
-        vm.expectRevert();
-        account.executeBySession(address(venue), 0, data, 500); // $5.00 > $2.00 remaining
+        vm.expectRevert(SessionManager.DailySpendLimitUnverifiable.selector);
+        account.executeBySession(address(venue), 0, data, 500); // $5.00
     }
 
     function test_InstantSessionRevocation() public {

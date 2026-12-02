@@ -52,6 +52,7 @@ contract SessionManager {
     error SelectorNotAllowed(bytes4 selector);
     error DailySpendLimitExceeded(uint256 attempted, uint256 remaining);
     error InvalidTimeRange();
+    error DailySpendLimitUnverifiable();
 
     /**
      * @notice Registers a new scoped session key for the calling smart account.
@@ -153,15 +154,21 @@ contract SessionManager {
             session.lastResetTimestamp = uint48(block.timestamp);
         }
 
-        // Validate daily spend limit
+        // Validate daily spend limit.
+        //
+        // `valueUsd` is supplied by the caller -- the session key itself, the
+        // exact party this cap exists to constrain -- with nothing here tying
+        // it to the native `value` or token amount the call actually moves.
+        // A session key could report $0 while draining the real balance, and
+        // the cap below would never fire. Until spend is derived from a
+        // trustworthy source (an on-chain price feed, or amounts decoded
+        // straight from the call itself) rather than taken on faith, a
+        // session registered with a real cap cannot safely execute at all --
+        // it fails closed instead of silently enforcing a limit that isn't
+        // real. A session registered with no cap (dailyLimitUsd == 0) never
+        // relied on this bookkeeping and is unaffected.
         if (session.dailyLimitUsd > 0) {
-            if (session.spentTodayUsd + valueUsd > session.dailyLimitUsd) {
-                revert DailySpendLimitExceeded(
-                    valueUsd,
-                    session.dailyLimitUsd - session.spentTodayUsd
-                );
-            }
-            session.spentTodayUsd += valueUsd;
+            revert DailySpendLimitUnverifiable();
         }
 
         emit SessionExecuted(account, sessionKey, target, selector, valueUsd);
